@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 import pqh.research.DetectionProperties;
 import pqh.research.PayloadViews;
 
-/** Sliding-window rules R1,R2,R4..R8. All thresholds come from application.yml. */
+/** Sliding-window rules R1,R2,R3..R7. All thresholds come from application.yml. */
 @Component @Profile("honeypot")
 public class RulesEngine {
   public record Result(int score, String level, List<String> hits) {}
@@ -32,9 +32,9 @@ public class RulesEngine {
         if (m.size() >= p.stuffingUsers()) hit.add("R2");
       }
     }
-    if (window(reqs, ip, now, p.rateWindowSec()) > p.rateMax()) hit.add("R4");
+    if (window(reqs, ip, now, p.rateWindowSec()) > p.rateMax()) hit.add("R3");
     String low = ua == null ? "" : ua.toLowerCase();
-    if (p.scanners().stream().anyMatch(low::contains)) hit.add("R5");
+    if (p.scanners().stream().anyMatch(low::contains)) hit.add("R4");
     String rawPayload = payload == null ? "" : payload;
     String path = endpoint == null ? "" : endpoint;
     PayloadViews.Views views = PayloadViews.of(rawPayload + " " + path, detection.maxDecodeRounds());
@@ -42,14 +42,14 @@ public class RulesEngine {
     PayloadViews.View matched = views.details().stream()
         .filter(view -> hasInjection(view.text())).findFirst().orElse(null);
     if (matched != null) {
-      hit.add("R6");
-      if (!rawInjection) hit.add("R6D");
-      hit.add("R6V=" + matched.kind());
-      if (matched.round() > 0) hit.add("R6N=" + matched.round());
+      hit.add("R5");
+      if (!rawInjection) hit.add("R5D");
+      hit.add("R5V=" + matched.kind());
+      if (matched.round() > 0) hit.add("R5N=" + matched.round());
     }
-    if (views.malformedEncoding()) hit.add("R6M=1");
-    if (endpoint != null && p.sensitivePaths().stream().anyMatch(endpoint::startsWith)) hit.add("R7");
-    if (user != null && pass != null && p.honeytokens().contains(user + ":" + pass)) hit.add("R8");
+    if (views.malformedEncoding()) hit.add("R5M=1");
+    if (endpoint != null && p.sensitivePaths().stream().anyMatch(endpoint::startsWith)) hit.add("R6");
+    if (user != null && pass != null && p.honeytokens().contains(user + ":" + pass)) hit.add("R7");
     int score = Math.min(100, hit.stream().mapToInt(r -> p.weights().getOrDefault(r, 0)).sum());
     return new Result(score, score >= p.highFrom() ? "HIGH" : score >= p.mediumFrom() ? "MEDIUM" : "LOW", hit);
   }

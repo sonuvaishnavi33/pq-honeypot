@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PQ Sentinel · Security console</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b1220; --side:#0d1626; --surface:#111d2e; --raised:#152338; --border:#25364e; --text:#e8eef7; --muted:#91a2ba; --faint:#647791;
+      --accent:#70a5ff; --accent-strong:#4385f5; --accent-soft:rgba(67,133,245,.14); --green:#37c991; --green-soft:rgba(55,201,145,.13);
+      --amber:#f3b84b; --amber-soft:rgba(243,184,75,.13); --red:#ff6b73; --red-soft:rgba(255,107,115,.13); }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; background: radial-gradient(900px 460px at 75% -130px, rgba(67,133,245,.10), transparent 68%), var(--bg); color: var(--text); font: 14px/1.5 Inter, system-ui, "Segoe UI", sans-serif; }
+    a { color: var(--accent); text-decoration: none; }
+    code { background: var(--raised); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
+
+    /* ---------- sidebar ---------- */
+    .side { position: fixed; inset: 0 auto 0 0; width: 248px; display: flex; flex-direction: column; padding: 22px 14px 16px; background: var(--side); border-right: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 22px; }
+    .mark { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; background: linear-gradient(140deg, var(--accent-strong), #7c5cff); }
+    .brand b { display: block; font-size: 15px; } .brand small { color: var(--muted); font-size: 11.5px; }
+    .navlabel { color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 12px 10px 6px; }
+    .nav a { display: flex; align-items: center; gap: 11px; padding: 9px 11px; border-radius: 9px; color: var(--muted); font-weight: 500; margin-bottom: 2px; }
+    .nav a:hover { background: var(--surface); color: var(--text); }
+    .nav a.active { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+    .nav .ico { width: 18px; text-align: center; opacity: .9; }
+    .nav .badge { margin-left: auto; background: var(--red-soft); color: var(--red); font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 99px; }
+    .side-foot { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+    .live { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px var(--green-soft); flex: none; }
+    .dot.off { background: var(--red); box-shadow: 0 0 0 4px var(--red-soft); }
+
+    /* ---------- content ---------- */
+    .content { margin-left: 248px; min-height: 100%; }
+    .pagehead { display: flex; align-items: flex-end; gap: 16px; padding: 26px 32px 18px; border-bottom: 1px solid var(--border); }
+    .pagehead h1 { margin: 0; font-size: 22px; } .pagehead p { margin: 3px 0 0; color: var(--muted); }
+    .pagehead .actions { margin-left: auto; display: flex; gap: 8px; }
+    .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 8px 13px; border-radius: 9px; font: inherit; font-weight: 500; cursor: pointer; }
+    .btn:hover { border-color: var(--accent); } .btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); }
+    .page { display: none; padding: 22px 32px 40px; } .page.active { display: grid; gap: 18px; }
+    .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .kpi span { color: var(--muted); font-size: 12px; } .kpi b { display: block; font-size: 27px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .kpi.red b { color: var(--red); } .kpi.green b { color: var(--green); } .kpi.amber b { color: var(--amber); }
+    .grid2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; align-items: start; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; min-width: 0; }
+    .panel h2 { margin: 0 0 3px; font-size: 15px; } .panel .hint { color: var(--muted); margin: 0 0 14px; font-size: 13px; }
+    .bars { display: grid; gap: 9px; }
+    .bar { display: grid; grid-template-columns: 230px 1fr 44px; gap: 10px; align-items: center; font-size: 12.5px; }
+    .bar .track { height: 10px; background: var(--raised); border-radius: 6px; overflow: hidden; }
+    .bar .fill { height: 100%; border-radius: 6px; transition: width .4s; }
+    .bar .n { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; color: var(--faint); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+    td { padding: 7px 8px; border-bottom: 1px solid rgba(37,54,78,.55); vertical-align: top; overflow-wrap: anywhere; }
+    .scroll { max-height: calc(100vh - 260px); overflow: auto; } .scroll.short { max-height: 330px; }
+    .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+    .HIGH, .LOCKED, .HONEYTOKEN { background: var(--red-soft); color: var(--red); }
+    .MEDIUM, .FAILED { background: var(--amber-soft); color: var(--amber); }
+    .LOW { background: var(--accent-soft); color: var(--accent); }
+    .SUCCESS { background: var(--green-soft); color: var(--green); }
+    .mono { font-family: ui-monospace, Consolas, monospace; } .muted { color: var(--muted); }
+    .new { animation: flash 1.6s ease-out; } @keyframes flash { from { background: rgba(255,107,115,.22); } to { background: transparent; } }
+    .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input[type=search] { background: var(--raised); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 10px; font: inherit; }
+
+    /* attack lab */
+    .attacks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .atk { text-align: left; background: var(--raised); border: 1px solid var(--border); border-radius: 11px; padding: 12px 13px; color: var(--text); cursor: pointer; font: inherit; }
+    .atk:hover { border-color: var(--accent); } .atk:disabled { opacity: .5; cursor: wait; }
+    .atk b { display: block; font-size: 13.5px; } .atk small { color: var(--muted); font-size: 12px; line-height: 1.35; display: block; margin-top: 3px; }
+    .atk.good b::before { content: "● "; color: var(--green); } .atk.bad b::before { content: "● "; color: var(--red); }
+    .report { background: #0a1424; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font: 12.5px/1.55 ui-monospace, Consolas, monospace; min-height: 380px; max-height: calc(100vh - 230px); overflow: auto; white-space: pre-wrap; color: #c9d6e8; }
+    .report .h { color: var(--accent); } .report .ok { color: var(--green); } .report .bad { color: var(--red); } .report .warn { color: var(--amber); }
+
+    /* database page */
+    .dbcards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .dbcard { background: var(--raised); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .dbcard code { background: none; padding: 0; color: var(--accent); font-size: 13px; } .dbcard b { display: block; font-size: 24px; margin: 4px 0; }
+    .dbcard p { margin: 0; color: var(--muted); font-size: 12.5px; }
+    pre.sql { background: #0a1424; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 0; overflow: auto; font: 12.5px/1.55 ui-monospace, Consolas, monospace; color: #c9d6e8; }
+    .steps { margin: 0; padding-left: 20px; color: var(--muted); } .steps li { margin-bottom: 6px; } .steps b { color: var(--text); }
+
+    .intro { background: linear-gradient(135deg, var(--accent-soft), rgba(124,92,255,.10)); border: 1px solid var(--border); border-radius: 14px; padding: 15px 18px; font-size: 14px; color: var(--text); }
+    .intro b { color: #fff; }
+    .legend { margin: 12px 0 0; padding-top: 11px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px; }
+    .legend .pill { margin: 0 2px 0 8px; }
+    .flow { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+    .flow-step { flex: 1 1 180px; background: var(--raised); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px; }
+    .flow-step .flow-ico { font-size: 18px; color: var(--accent); } .flow-step b { display: block; margin: 4px 0 4px; } .flow-step p { margin: 0; color: var(--muted); font-size: 12.5px; }
+    .flow-arrow { display: flex; align-items: center; color: var(--faint); font-size: 20px; }
+    td .rid { font-family: ui-monospace, Consolas, monospace; font-weight: 700; color: var(--accent); }
+    td .plus { font-variant-numeric: tabular-nums; color: var(--amber); font-weight: 600; }
+    @media (max-width: 1200px) { .kpis { grid-template-columns: repeat(3, 1fr); } .grid2 { grid-template-columns: 1fr; } .dbcards { grid-template-columns: repeat(2, 1fr); } .flow-arrow { display: none; } }
+  </style>
+</head>
+<body>
+  <aside class="side">
+    <div class="brand"><div class="mark">PQ</div><div><b>PQ Sentinel</b><small>Honeypot security console</small></div></div>
+    <div class="navlabel">Monitor</div>
+    <nav class="nav">
+      <a href="#overview" data-page="overview"><span class="ico">◫</span>Overview</a>
+      <a href="#events" data-page="events"><span class="ico">▤</span>Live events <span class="badge" id="b-events" hidden></span></a>
+      <a href="#logins" data-page="logins"><span class="ico">⇥</span>Login attempts</a>
+      <a href="#attackers" data-page="attackers"><span class="ico">⌖</span>Attackers</a>
+    </nav>
+    <div class="navlabel">Demonstrate</div>
+    <nav class="nav">
+      <a href="#lab" data-page="lab"><span class="ico">⚡</span>Attack lab</a>
+      <a href="/portal.html" target="_blank" rel="noopener"><span class="ico">↗</span>Employee portal</a>
+    </nav>
+    <div class="navlabel">Learn</div>
+    <nav class="nav">
+      <a href="#guide" data-page="guide"><span class="ico">?</span>How it works</a>
+      <a href="#database" data-page="database"><span class="ico">⛁</span>MySQL database</a>
+      <a href="/index.html"><span class="ico">◇</span>Evidence pipeline</a>
+    </nav>
+    <div class="side-foot"><div class="live"><span id="dot" class="dot"></span><span id="liveText">Connecting…</span></div></div>
+  </aside>
+
+  <div class="content">
+    <header class="pagehead">
+      <div><h1 id="title">Overview</h1><p id="subtitle"></p></div>
+      <div class="actions"><a class="btn" href="/portal.html" target="_blank" rel="noopener">Open portal ↗</a><a class="btn primary" href="#lab">Launch attack</a></div>
+    </header>
+
+    <!-- OVERVIEW -->
+    <section class="page" id="page-overview">
+      <div class="intro">
+        <b>What am I looking at?</b> This is a <b>honeypot</b> — a fake company login portal set up as bait. Real employees sign in normally;
+        attackers who try to break in are watched, scored and recorded. Every number below is read live from MySQL. To see it in action, open the
+        <a href="#lab">Attack lab</a> and press a button, or read <a href="#guide">How it works</a> first.
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>Events recorded</span><b id="k-total">–</b></div>
+        <div class="kpi red"><span>High-risk events</span><b id="k-high">–</b></div>
+        <div class="kpi amber"><span>Attacker IPs</span><b id="k-ips">–</b></div>
+        <div class="kpi red"><span>Lockouts triggered</span><b id="k-lock">–</b></div>
+        <div class="kpi red"><span>Honeytoken logins</span><b id="k-honey">–</b></div>
+        <div class="kpi green"><span>Legitimate logins</span><b id="k-legit">–</b></div>
+      </div>
+      <div class="grid2">
+        <div class="panel"><h2>Detected attack types</h2><p class="hint">Classified by the <code>v_attack_feed</code> view in MySQL.</p><div class="bars" id="bars"></div></div>
+        <div class="panel"><h2>Top attacker IPs</h2><p class="hint">Most active sources, excluding normal traffic.</p>
+          <table><thead><tr><th>IP</th><th>Events</th><th>Max score</th></tr></thead><tbody id="ips-small"></tbody></table></div>
+      </div>
+      <div class="panel"><h2>Latest events</h2><p class="hint">The ten newest recorded requests. See <a href="#events">Live events</a> for all of them.</p>
+        <table><thead><tr><th>#</th><th>Time</th><th>Source IP</th><th>Attack type</th><th>Request</th><th>User</th><th>Risk</th></tr></thead><tbody id="feed-small"></tbody></table>
+        <p class="legend"><b>Risk:</b> <span class="pill HIGH">HIGH</span> likely attack <span class="pill MEDIUM">MEDIUM</span> suspicious <span class="pill LOW">LOW</span> noticed <span class="pill SUCCESS">SUCCESS</span> real sign-in — <span class="thresholds">loading…</span>. Score comes from which rules fired, see <a href="#guide">How it works</a>.</p>
+      </div>
+    </section>
+
+    <!-- EVENTS -->
+    <section class="page" id="page-events">
+      <div class="panel">
+        <div class="toolbar">
+          <select id="f-type"><option value="">All attack types</option></select>
+          <select id="f-risk"><option value="">All risk levels</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select>
+          <input type="search" id="f-q" placeholder="Search IP, user, path…">
+          <span class="muted" id="f-count"></span>
+        </div>
+        <div class="scroll"><table>
+          <thead><tr><th>#</th><th>Time</th><th>Source IP</th><th>Attack type</th><th>Request</th><th>User</th><th>User agent</th><th>Risk</th><th>Rules</th></tr></thead>
+          <tbody id="feed"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- LOGINS -->
+    <section class="page" id="page-logins">
+      <div class="kpis" style="grid-template-columns: repeat(4, minmax(0,1fr))">
+        <div class="kpi green"><span>Successful (real employees)</span><b id="l-ok">–</b></div>
+        <div class="kpi amber"><span>Failed</span><b id="l-fail">–</b></div>
+        <div class="kpi red"><span>Locked out</span><b id="l-lock">–</b></div>
+        <div class="kpi red"><span>Honeytoken (trap) logins</span><b id="l-honey">–</b></div>
+      </div>
+      <div class="panel"><h2>Every sign-in on the employee portal</h2><p class="hint">Table <code>login_attempt</code>, newest first.</p>
+        <div class="scroll"><table><thead><tr><th>#</th><th>Time</th><th>Source IP</th><th>Username</th><th>Outcome</th></tr></thead><tbody id="logins"></tbody></table></div></div>
+    </section>
+
+    <!-- ATTACKERS -->
+    <section class="page" id="page-attackers">
+      <div class="panel"><h2>Attacker profiles</h2><p class="hint">Grouped by source IP, with every technique each one used.</p>
+        <div class="scroll"><table><thead><tr><th>IP</th><th>Events</th><th>Max score</th><th>Techniques</th><th>First seen</th><th>Last seen</th></tr></thead><tbody id="ips"></tbody></table></div></div>
+    </section>
+
+    <!-- LAB -->
+    <section class="page" id="page-lab">
+      <div class="grid2">
+        <div class="panel"><h2>Choose an attack</h2><p class="hint">Each one sends real HTTP requests to the portal and decoys from its own test IP. Results land in MySQL immediately.</p>
+          <div class="attacks" id="attacks"></div></div>
+        <div class="panel"><h2>What the attacker saw</h2><p class="hint">Every request sent and the response the honeypot returned.</p>
+          <div class="report" id="report">Pick an attack on the left.</div></div>
+      </div>
+    </section>
+
+    <!-- GUIDE -->
+    <section class="page" id="page-guide">
+      <div class="panel">
+        <h2>How the honeypot works</h2>
+        <p class="hint">Follow a single request from left to right.</p>
+        <div class="flow">
+          <div class="flow-step"><span class="flow-ico">①</span><b>A request arrives</b><p>Someone — an employee or an attacker — hits the login page or one of the decoy pages.</p></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step"><span class="flow-ico">②</span><b>Rules score it</b><p>The engine checks the request against the rules below and adds up a risk score.</p></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step"><span class="flow-ico">③</span><b>MySQL records it</b><p>The event is written to <code>security_event</code>, hash-linked to the one before it so it can't be altered unnoticed.</p></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step"><span class="flow-ico">④</span><b>You see it here</b><p>This console reads MySQL live and classifies each event into a plain-English attack type.</p></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Detection rules</h2>
+          <p class="hint">Each rule that fires adds to the risk score. <span class="thresholds">loading thresholds…</span>.</p>
+          <table><thead><tr><th>Rule</th><th>What it catches</th><th>+Score</th></tr></thead><tbody id="rules"></tbody></table>
+        </div>
+        <div class="panel">
+          <h2>Attack types you can demo</h2>
+          <p class="hint">Each button in the <a href="#lab">Attack lab</a> plays one of these end to end.</p>
+          <table><thead><tr><th>Attack</th><th>What the attacker does</th></tr></thead><tbody id="atk-guide"></tbody></table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Why passwords here are safe — and the decoy's aren't</h2>
+        <p class="hint" style="margin:0">Real employee passwords are stored as <b>salted PBKDF2</b> (120,000 rounds): even if the table is stolen, a
+        precomputed "rainbow table" can't reverse them, because every password has its own random salt. The honeypot deliberately leaves a
+        <b>fake</b> backup dump (<code>/backup/users.sql</code>) using old <b>unsalted MD5</b> hashes — those crack instantly by table lookup.
+        The <b>Rainbow-table crack</b> demo steals that dump, cracks it, and logs in with the result, landing the attacker in a fake admin
+        console while being flagged HIGH. It shows the attack working on the weak hashes and failing on the strong ones.</p>
+      </div>
+    </section>
+
+    <!-- DATABASE -->
+    <section class="page" id="page-database">
+      <div class="dbcards" id="dbcards"></div>
+      <div class="grid2">
+        <div class="panel"><h2>View it in MySQL Workbench</h2><p class="hint">Everything on this console is read live from <code>honeypot_db</code>.</p>
+          <ol class="steps">
+            <li>Open <b>MySQL Workbench</b> and connect to your local server.</li>
+            <li>In <b>Schemas</b>, refresh and expand <b>honeypot_db</b> → Tables / Views.</li>
+            <li>Right-click <b>v_attack_feed</b> → <b>Select Rows</b>, or run the query on the right.</li>
+            <li>More ready-made queries are in <code>workbench-queries.sql</code> in the project folder.</li>
+          </ol></div>
+        <div class="panel"><h2>Try this query</h2><p class="hint">Attack types counted by MySQL itself.</p>
+          <pre class="sql">USE honeypot_db;
+SELECT attack_type, COUNT(*) AS events,
+       MAX(risk_score) AS max_score
+FROM v_attack_feed
+GROUP BY attack_type
+ORDER BY events DESC;</pre></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const PAGES = {
+      overview: ['Overview', 'Live picture of everything the honeypot has recorded.'],
+      events: ['Live events', 'Every request recorded in security_event, newest first. Refreshes every 2 seconds.'],
+      logins: ['Login attempts', 'What happened to each sign-in on the employee portal.'],
+      attackers: ['Attackers', 'Source IPs that triggered detection rules.'],
+      lab: ['Attack lab', 'Run real attacks against the honeypot and watch them get caught.'],
+      guide: ['How it works', 'What the honeypot does, the detection rules, and why its passwords are safe.'],
+      database: ['MySQL database', 'Tables behind this console, and how to inspect them in Workbench.']
+    };
+    // Ordered as a realistic escalation: baseline → reconnaissance → credential attacks → injection → volumetric.
+    const ATTACKS = [
+      ['normal', 'Normal employee login', 'alice mistypes once, then signs in correctly.', 'good'],
+      ['scanner', 'Vulnerability scanner', 'Nikto walks /.env, /.git, /phpmyadmin, /backup…', 'bad'],
+      ['enumeration', 'Username enumeration', 'Probes the reset page with 35 names to find real accounts.', 'bad'],
+      ['bruteforce', 'Brute force', 'hydra tries alice0000, alice0001… against one account.', 'bad'],
+      ['dictionary', 'Dictionary attack', '30 most common passwords against "admin".', 'bad'],
+      ['spray', 'Password spray', 'One password ("Winter2026!") against 12 usernames.', 'bad'],
+      ['stuffing', 'Credential stuffing', 'Replays username:password pairs leaked elsewhere.', 'bad'],
+      ['rainbow', 'Rainbow-table crack', 'Steals the decoy MD5 dump, cracks it by lookup, logs in.', 'bad'],
+      ['sqli', 'SQL injection', "' OR '1'='1 and UNION SELECT against the search box.", 'bad'],
+      ['xss', 'Cross-site scripting', 'Plants <script> payloads in the feedback form.', 'bad'],
+      ['cmdinjection', 'Command injection', 'Appends ; cat /etc/passwd to a diagnostic field.', 'bad'],
+      ['traversal', 'Path traversal', '../../etc/passwd and encoded variants on /download.', 'bad'],
+      ['flood', 'Request flood', '45 requests in a burst from one IP.', 'bad']
+    ];
+    const TABLE_INFO = {
+      security_event: 'Every recorded request, hash-chained',
+      login_attempt: 'Portal sign-ins and their outcome',
+      portal_user: 'Real employees (salted PBKDF2)',
+      integrity_epoch: 'Sealed integrity checkpoints'
+    };
+    const BENIGN = ['Normal traffic', 'Legitimate login', 'Failed login'];
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const time = t => { const d = new Date(t); return isNaN(d) ? esc(String(t ?? '').slice(11, 19)) : d.toLocaleTimeString([], { hour12: false }); };
+    let data = null, lastSeq = 0, seenSeq = 0, page = 'overview';
+
+    // ----- routing: one page in the content area at a time -----
+    function show() {
+      page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'overview';
+      document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + page));
+      document.querySelectorAll('.nav a[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page === page));
+      $('title').textContent = PAGES[page][0]; $('subtitle').textContent = PAGES[page][1];
+      if (page === 'events' && data && data.feed.length) seenSeq = data.feed[0].seq_no;
+      render();
+    }
+    window.addEventListener('hashchange', show);
+
+    // ----- attack lab -----
+    for (const [kind, name, desc, tone] of ATTACKS) {
+      const b = document.createElement('button');
+      b.className = 'atk ' + tone; b.innerHTML = `<b>${esc(name)}</b><small>${esc(desc)}</small>`;
+      b.onclick = () => launch(kind, name); $('attacks').appendChild(b);
+    }
+    $('atk-guide').innerHTML = ATTACKS.filter(a => a[0] !== 'normal').map(([k, name, desc]) => `<tr><td><b>${esc(name)}</b></td><td class="muted">${esc(desc)}</td></tr>`).join('');
+    // Rules come from the live backend config, not hardcoded here.
+    fetch('/internal/soc/rules').then(r => r.json()).then(d => {
+      $('rules').innerHTML = d.rules.map(r => `<tr><td><span class="rid">${esc(r.id)}</span></td><td>${esc(r.what)}</td><td><span class="plus">+${r.score}</span></td></tr>`).join('');
+      document.querySelectorAll('.thresholds').forEach(el => el.textContent = `${d.highFrom}+ is HIGH, ${d.mediumFrom}–${d.highFrom - 1} MEDIUM, under ${d.mediumFrom} LOW`);
+    }).catch(() => { $('rules').innerHTML = '<tr><td colspan="3" class="muted">Rules API unreachable.</td></tr>'; });
+    async function launch(kind, name) {
+      const buttons = $('attacks').querySelectorAll('button'); buttons.forEach(b => b.disabled = true);
+      const rep = $('report'); rep.innerHTML = `<span class="h">▶ Running ${esc(name)}…</span>`;
+      try {
+        const res = await fetch('/internal/soc/attack/' + kind, { method: 'POST' });
+        if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + await res.text());
+        const r = await res.json();
+        let out = `<span class="h">▶ ${esc(name)}</span>\nattacker IP  ${esc(r.attackerIp)}\nuser agent   ${esc(r.tool)}\nrequests     ${r.requests}\n\n`;
+        for (const f of r.findings) out += `<span class="warn">» ${esc(f)}</span>\n`;
+        out += '\n';
+        for (const s of r.steps) {
+          const cls = /decoy/.test(s.result) ? 'bad' : /LOGGED IN/.test(s.result) ? 'ok' : /LOCKED|DENIED|40\d/.test(s.result) ? 'warn' : '';
+          out += `${esc(s.request).padEnd(56)} → <span class="${cls}">${esc(s.result)}</span>\n`;
+        }
+        out += '\n<span class="h">Summary:</span> ' + Object.entries(r.outcomes).map(([k, v]) => `${esc(k)} ×${v}`).join(', ');
+        out += '\n<span class="muted">Open Live events or MySQL Workbench to see how it was recorded.</span>';
+        rep.innerHTML = out;
+      } catch (e) { rep.innerHTML = `<span class="bad">Failed: ${esc(e.message)}</span>`; }
+      finally { buttons.forEach(b => b.disabled = false); refresh(); }
+    }
+
+    // ----- rendering -----
+    const eventRow = (e, prev, full) => `<tr class="${prev && e.seq_no > prev ? 'new' : ''}">
+      <td class="muted">${e.seq_no}</td><td class="muted">${time(e.event_time)}</td><td class="mono">${esc(e.source_ip)}</td>
+      <td>${esc(e.attack_type)}</td><td class="mono">${esc(e.http_method)} ${esc(e.endpoint)}</td><td>${esc(e.username)}</td>
+      ${full ? `<td class="muted">${esc(e.user_agent)}</td>` : ''}
+      <td><span class="pill ${esc(e.risk_level)}">${esc(e.risk_level)} ${e.risk_score}</span></td>
+      ${full ? `<td class="mono muted">${esc(e.rules_hit)}</td>` : ''}</tr>`;
+
+    function render() {
+      if (!data) return;
+      const d = data, prev = lastSeq;
+      $('k-total').textContent = d.totalEvents; $('k-high').textContent = d.highRisk; $('k-ips').textContent = d.attackerIps;
+      $('k-lock').textContent = d.lockouts; $('k-honey').textContent = d.honeytokenHits; $('k-legit').textContent = d.legitLogins;
+
+      const max = Math.max(1, ...d.byType.map(t => t.n));
+      $('bars').innerHTML = d.byType.length ? d.byType.map(t => {
+        const color = t.type === 'Legitimate login' ? 'var(--green)' : BENIGN.includes(t.type) ? 'var(--faint)' : 'var(--red)';
+        return `<div class="bar"><span>${esc(t.type)}</span><div class="track"><div class="fill" style="width:${(t.n / max * 100).toFixed(1)}%;background:${color}"></div></div><span class="n">${t.n}</span></div>`;
+      }).join('') : '<span class="muted">No events yet — open the <a href="#lab">Attack lab</a>.</span>';
+
+      $('ips-small').innerHTML = d.topIps.slice(0, 6).map(i => `<tr><td class="mono">${esc(i.ip)}</td><td>${i.n}</td><td>${i.maxScore}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">None yet</td></tr>';
+      $('ips').innerHTML = d.topIps.map(i => `<tr><td class="mono">${esc(i.ip)}</td><td>${i.n}</td><td>${i.maxScore}</td><td>${esc(i.techniques)}</td><td class="muted">${time(i.firstSeen)}</td><td class="muted">${time(i.lastSeen)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No attackers yet.</td></tr>';
+      $('feed-small').innerHTML = d.feed.slice(0, 10).map(e => eventRow(e, prev, false)).join('') || '<tr><td colspan="7" class="muted">No events yet.</td></tr>';
+
+      // events page with filters
+      const sel = $('f-type'), cur = sel.value;
+      sel.innerHTML = '<option value="">All attack types</option>' + d.byType.map(t => `<option ${t.type === cur ? 'selected' : ''}>${esc(t.type)}</option>`).join('');
+      const ft = sel.value, fr = $('f-risk').value, q = $('f-q').value.toLowerCase();
+      const rows = d.feed.filter(e => (!ft || e.attack_type === ft) && (!fr || e.risk_level === fr)
+        && (!q || [e.source_ip, e.username, e.endpoint, e.user_agent].join(' ').toLowerCase().includes(q)));
+      $('feed').innerHTML = rows.map(e => eventRow(e, prev, true)).join('') || '<tr><td colspan="9" class="muted">No matching events.</td></tr>';
+      $('f-count').textContent = `${rows.length} of ${d.feed.length} newest events`;
+
+      const count = o => d.logins.filter(l => l.outcome === o).length;
+      $('l-ok').textContent = count('SUCCESS'); $('l-fail').textContent = count('FAILED'); $('l-lock').textContent = count('LOCKED'); $('l-honey').textContent = count('HONEYTOKEN');
+      $('logins').innerHTML = d.logins.map(l => `<tr><td class="muted">${l.id}</td><td class="muted">${time(l.attempt_time)}</td><td class="mono">${esc(l.source_ip)}</td><td>${esc(l.username)}</td><td><span class="pill ${esc(l.outcome)}">${esc(l.outcome)}</span></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No sign-ins yet.</td></tr>';
+
+      $('dbcards').innerHTML = Object.entries(d.tables).map(([t, n]) => `<div class="dbcard"><code>${esc(t)}</code><b>${n}</b><p>${esc(TABLE_INFO[t] || '')}</p></div>`).join('');
+
+      const unseen = d.feed.length ? d.feed.filter(e => e.seq_no > seenSeq).length : 0;
+      if (page === 'events' && d.feed.length) seenSeq = d.feed[0].seq_no;
+      const badge = $('b-events'); badge.hidden = !(unseen && page !== 'events' && seenSeq); badge.textContent = unseen > 99 ? '99+' : unseen;
+      if (!seenSeq && d.feed.length) seenSeq = d.feed[0].seq_no;
+      if (d.feed.length) lastSeq = d.feed[0].seq_no;
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch('/internal/soc/summary', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        data = await res.json();
+        $('dot').className = 'dot'; $('liveText').textContent = 'Live · MySQL · ' + new Date().toLocaleTimeString();
+        render();
+      } catch (e) { $('dot').className = 'dot off'; $('liveText').textContent = 'API unreachable'; }
+    }
+    ['f-type', 'f-risk', 'f-q'].forEach(id => $(id).addEventListener('input', render));
+    show(); refresh(); setInterval(refresh, 2000);
+  </script>
+</body>
+</html>

@@ -50,9 +50,13 @@ public class InternalController {
     String ip = "203.0.113." + (1 + new Random().nextInt(200));
     switch (kind) {
       case "bruteforce" -> { for (int i = 0; i < 8; i++) events.record(ip, "admin", "pw" + i, "/login", "POST", "hydra/9.4", null, true); }
+      case "stuffing" -> { for (int i = 1; i <= 10; i++) events.record(ip, "demo-user-" + i, null, "/login", "POST", "Mozilla/5.0", null, true); }
+      case "rate" -> { for (int i = 0; i <= 30; i++) events.record(ip, null, null, "/health", "GET", "Mozilla/5.0", null, false); }
       case "scanner" -> { for (String p : List.of("/.env", "/phpmyadmin", "/.git/config", "/admin")) events.record(ip, null, null, p, "GET", "sqlmap/1.7", "id=1' OR '1'='1", false); }
+      case "decoded" -> events.record(ip, null, null, "/search", "GET", "Mozilla/5.0", "probe=union%20select%20test", false);
+      case "sensitive" -> events.record(ip, null, null, "/.env", "GET", "Mozilla/5.0", null, false);
       case "honeytoken" -> events.record(ip, "admin", "Passw0rd!", "/login", "POST", "curl/8", null, true);
-      default -> { events.record("198.51.100.7", "alice", "typo1", "/login", "POST", "Mozilla/5.0", null, true); }
+      default -> { events.record(ip, "alice", "typo1", "/login", "POST", "Mozilla/5.0", null, true); }
     }
     return "simulated " + kind + " from " + ip;
   }

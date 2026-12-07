@@ -17,10 +17,10 @@ app:
     rate-max: 30
     medium-from: 30
     high-from: 60
-    weights: {R1: 40, R2: 30, R4: 20, R5: 20, R6: 30, R6D: 0, R7: 15, R8: 50}
+    weights: {R1: 40, R2: 30, R3: 20, R4: 20, R5: 30, R5D: 0, R6: 15, R7: 50}
     scanners: [sqlmap, nikto, nmap, hydra, masscan]
     injection: ["(?i)union\\s+select", "(?i)un\\s+ion\\s+select", "(?i)<script", "\\.\\./", "(?i);\\s*(cat|ls|wget|curl)\\s", "(?i)'\\s*or\\s+'?1'?='?1"]
-    sensitive-paths: [/.env, /admin, /phpmyadmin, /.git]
+    sensitive-paths: [/.env, /admin, /phpmyadmin, /.git, /backup, /portal/reset]
     honeytokens: [admin:Passw0rd!, root:toor]
 spring:
   datasource: {username: "${DB_USER}", password: "${DB_PASS}"}
@@ -57,7 +57,7 @@ pqh:
       concurrent-clients: [1, 4, 16]
       batch-sizes: [1, 10, 100]
 ---
-spring: {config.activate.on-profile: honeypot, datasource.url: "${DB_URL:jdbc:mysql://localhost:3308/honeypot_db}", sql.init.schema-locations: "classpath:schema-honeypot.sql"}
+spring: {config.activate.on-profile: honeypot, datasource.url: "${DB_URL:jdbc:mysql://localhost:3306/honeypot_db?createDatabaseIfNotExist=true}", sql.init.schema-locations: "classpath:schema-honeypot.sql"}
 server.port: ${PORT:8080}
 ---
 spring: {config.activate.on-profile: collector, datasource.url: "${DB_URL:jdbc:mysql://localhost:3307/collector_db}", sql.init.schema-locations: "classpath:schema-collector.sql"}

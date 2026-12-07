@@ -45,8 +45,8 @@ class RulesEngineTest {
   @Test
   void malformedEncodingDoesNotSuppressRawInjectionMatch() {
     var result = evaluate("probe=../safe%ZZ");
-    assertTrue(result.hits().contains("R6"));
-    assertFalse(result.hits().contains("R6D"));
+    assertTrue(result.hits().contains("R5"));
+    assertFalse(result.hits().contains("R5D"));
   }
 
   @Test
@@ -55,8 +55,8 @@ class RulesEngineTest {
     var raw = evaluate("probe=union select local_test");
 
     assertEquals(encoded.score(), raw.score());
-    assertTrue(encoded.hits().contains("R6D"));
-    assertFalse(raw.hits().contains("R6D"));
+    assertTrue(encoded.hits().contains("R5D"));
+    assertFalse(raw.hits().contains("R5D"));
   }
 
   @Test
@@ -64,17 +64,17 @@ class RulesEngineTest {
     var doubleEncoded = evaluate("probe=union%2520select%2520local_test");
     var commentObfuscated = evaluate("probe=UN/**/ION/**/SELECT");
 
-    assertTrue(doubleEncoded.hits().contains("R6D"));
-    assertTrue(doubleEncoded.hits().contains("R6N=2"));
-    assertTrue(commentObfuscated.hits().contains("R6D"));
-    assertTrue(commentObfuscated.hits().contains("R6V=comments-spaced"));
+    assertTrue(doubleEncoded.hits().contains("R5D"));
+    assertTrue(doubleEncoded.hits().contains("R5N=2"));
+    assertTrue(commentObfuscated.hits().contains("R5D"));
+    assertTrue(commentObfuscated.hits().contains("R5V=comments-spaced"));
   }
 
   @Test
   void dashboardSampleScenariosHaveExpectedRiskAndSignals() {
     RulesEngine engine = new RulesEngine(new RulesProps(
         60, 5, 300, 10, 10, 30, 30, 60,
-        Map.of("R1", 40, "R2", 30, "R4", 20, "R5", 20, "R6", 30, "R6D", 0, "R7", 15, "R8", 50),
+        Map.of("R1", 40, "R2", 30, "R3", 20, "R4", 20, "R5", 30, "R5D", 0, "R6", 15, "R7", 50),
         List.of("sqlmap", "nikto", "nmap", "hydra", "masscan"),
         INJECTION_PATTERNS,
         List.of("/.env", "/admin", "/phpmyadmin", "/.git"),
@@ -91,29 +91,56 @@ class RulesEngineTest {
     assertTrue(benign.hits().isEmpty());
     assertEquals(20, scanner.score());
     assertEquals("LOW", scanner.level());
-    assertEquals(List.of("R5"), scanner.hits());
+    assertEquals(List.of("R4"), scanner.hits());
     assertEquals(65, injection.score());
     assertEquals("HIGH", injection.level());
-    assertTrue(injection.hits().containsAll(List.of("R5", "R6", "R7")));
+    assertTrue(injection.hits().containsAll(List.of("R4", "R5", "R6")));
+  }
+
+  @Test
+  void detectsPasswordSprayingAtTenDistinctFailedUsernames() {
+    RulesEngine engine = engine();
+    long now = 1L;
+    for (int i = 1; i < 10; i++) {
+      assertFalse(engine.evaluate("192.0.2.30", "user-" + i, "pw", "/login", "Mozilla/5.0",
+          null, true, now + i).hits().contains("R2"));
+    }
+    assertTrue(engine.evaluate("192.0.2.30", "user-10", "pw", "/login", "Mozilla/5.0",
+        null, true, now + 10).hits().contains("R2"));
+  }
+
+  @Test
+  void detectsRateLimitOnlyAfterConfiguredMaximum() {
+    RulesEngine engine = engine();
+    long now = 1L;
+    for (int i = 1; i <= 30; i++) {
+      assertFalse(engine.evaluate("192.0.2.31", null, null, "/health", "Mozilla/5.0",
+          null, false, now + i).hits().contains("R3"));
+    }
+    assertTrue(engine.evaluate("192.0.2.31", null, null, "/health", "Mozilla/5.0",
+        null, false, now + 31).hits().contains("R3"));
   }
 
   private boolean matchesInjection(String payload) {
-    return evaluate(payload).hits().contains("R6");
+    return evaluate(payload).hits().contains("R5");
   }
 
   private boolean hasDecodedOnlyEvidence(String payload) {
-    return evaluate(payload).hits().contains("R6D");
+    return evaluate(payload).hits().contains("R5D");
   }
 
   private RulesEngine.Result evaluate(String payload) {
+    return engine().evaluate("192.0.2.1", null, null, "/search", "Mozilla/5.0", payload, false, 1L);
+  }
+
+  private RulesEngine engine() {
     RulesProps props = new RulesProps(
         60, 5, 300, 10, 10, 30, 30, 60,
-        Map.of("R1", 40, "R2", 30, "R4", 20, "R5", 20, "R6", 30, "R6D", 0, "R7", 15, "R8", 50),
+        Map.of("R1", 40, "R2", 30, "R3", 20, "R4", 20, "R5", 30, "R5D", 0, "R6", 15, "R7", 50),
         List.of("sqlmap", "nikto", "nmap", "hydra", "masscan"),
         INJECTION_PATTERNS,
         List.of("/.env", "/admin", "/phpmyadmin", "/.git"),
         List.of("admin:Passw0rd!", "root:toor"));
-    return new RulesEngine(props, new DetectionProperties(3))
-        .evaluate("192.0.2.1", null, null, "/search", "Mozilla/5.0", payload, false, 1L);
+    return new RulesEngine(props, new DetectionProperties(3));
   }
 }

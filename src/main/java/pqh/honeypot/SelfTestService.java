@@ -38,29 +38,51 @@ public class SelfTestService {
       var e = new RulesEngine(props, detection); RulesEngine.Result r = null; boolean below = true; long now = System.currentTimeMillis();
       for (int i = 1; i <= props.bruteThreshold(); i++) { r = e.evaluate("9.9.9.9", "u", "p", "/login", "Mozilla", null, true, now + i); if (i < props.bruteThreshold() && r.hits().contains("R1")) below = false; }
       return below && r.hits().contains("R1"); });
-    t(out, "Rule R5/R6/R8 (scanner UA, injection, honeytoken)", () -> {
-      var e = new RulesEngine(props, detection); long now = System.currentTimeMillis();
-      return e.evaluate("1.1.1.1", null, null, "/x", "sqlmap", "id=1 union select 1", false, now).hits().containsAll(List.of("R5", "R6"))
-          && e.evaluate("1.1.1.2", "admin", "Passw0rd!", "/login", "x", null, true, now).hits().contains("R8"); });
-    t(out, "Rule R6 detects percent-encoded injection", () ->
+    t(out, "Rule R2 fires at distinct-username threshold, not below", () -> {
+      var e = new RulesEngine(props, detection); RulesEngine.Result r = null; boolean below = true; long now = System.currentTimeMillis();
+      for (int i = 1; i <= props.stuffingUsers(); i++) {
+        r = e.evaluate("9.9.9.8", "user-" + i, "pw", "/login", "Mozilla", null, true, now + i);
+        if (i < props.stuffingUsers() && r.hits().contains("R2")) below = false;
+      }
+      return below && r.hits().contains("R2"); });
+    t(out, "Rule R3 fires above rate threshold, not at it", () -> {
+      var e = new RulesEngine(props, detection); RulesEngine.Result r = null; boolean below = true; long now = System.currentTimeMillis();
+      for (int i = 1; i <= props.rateMax() + 1; i++) {
+        r = e.evaluate("9.9.9.7", null, null, "/health", "Mozilla", null, false, now + i);
+        if (i <= props.rateMax() && r.hits().contains("R3")) below = false;
+      }
+      return below && r.hits().contains("R3"); });
+    t(out, "Rule R4 detects configured scanner user-agent", () ->
+        new RulesEngine(props, detection).evaluate("1.1.1.1", null, null, "/health", "sqlmap/1.7", null,
+            false, System.currentTimeMillis()).hits().contains("R4"));
+    t(out, "Rule R5 detects raw injection pattern", () ->
+        new RulesEngine(props, detection).evaluate("1.1.1.2", null, null, "/search", "Mozilla/5.0",
+            "id=1 union select test", false, System.currentTimeMillis()).hits().contains("R5"));
+    t(out, "Rule R6 detects configured sensitive path", () ->
+        new RulesEngine(props, detection).evaluate("1.1.1.3", null, null, "/.env", "Mozilla/5.0",
+            null, false, System.currentTimeMillis()).hits().contains("R6"));
+    t(out, "Rule R7 detects configured demo honeytoken", () ->
+        new RulesEngine(props, detection).evaluate("1.1.1.4", "admin", "Passw0rd!", "/login", "Mozilla/5.0",
+            null, true, System.currentTimeMillis()).hits().contains("R7"));
+    t(out, "Rule R5 detects percent-encoded injection", () ->
         new RulesEngine(props, detection).evaluate("2.2.2.1", null, null, "/search", "Mozilla/5.0",
-            "probe=union%20select%20test", false, System.currentTimeMillis()).hits().contains("R6"));
-    t(out, "Rule R6D marks decoded-only evidence without changing score", () -> {
+            "probe=union%20select%20test", false, System.currentTimeMillis()).hits().contains("R5"));
+    t(out, "Rule R5D marks decoded-only evidence without changing score", () -> {
       var e = new RulesEngine(props, detection); long now = System.currentTimeMillis();
       var encoded = e.evaluate("2.2.2.4", null, null, "/search", "Mozilla/5.0",
           "probe=union%20select%20test", false, now);
       var raw = e.evaluate("2.2.2.5", null, null, "/search", "Mozilla/5.0",
           "probe=union select test", false, now);
-      return encoded.hits().containsAll(List.of("R6", "R6D"))
-          && !raw.hits().contains("R6D")
+      return encoded.hits().containsAll(List.of("R5", "R5D"))
+          && !raw.hits().contains("R5D")
           && encoded.score() == raw.score();
     });
-    t(out, "Rule R6 excludes benign encoded input", () ->
+    t(out, "Rule R5 excludes benign encoded input", () ->
         !new RulesEngine(props, detection).evaluate("2.2.2.2", null, null, "/search", "Mozilla/5.0",
-            "city=summer%20weather", false, System.currentTimeMillis()).hits().contains("R6"));
+            "city=summer%20weather", false, System.currentTimeMillis()).hits().contains("R5"));
     t(out, "Malformed encoding preserves raw rule matching", () ->
         new RulesEngine(props, detection).evaluate("2.2.2.3", null, null, "/search", "Mozilla/5.0",
-            "probe=../safe%ZZ", false, System.currentTimeMillis()).hits().contains("R6"));
+            "probe=../safe%ZZ", false, System.currentTimeMillis()).hits().contains("R5"));
     return out;
   }
   private List<HashChain.Link> build(int n) {
