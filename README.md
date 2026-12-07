@@ -18,6 +18,12 @@ It also shows a post-quantum evidence pipeline (hash-chained logs, ML-KEM-768 ke
 
 Everything you see is read **live from MySQL**, so you can open MySQL Workbench side by side and watch the same data.
 
+### A note on ports
+
+The whole app runs on **port 8080** — the portal, the monitor, and the decoys. (A separate *collector* service runs on **9090** under Docker; it keeps an independently-verified copy of the evidence and is the "collector unreachable" message you'll see in the local run.)
+
+There is **no separate "real company site" on another port.** The portal *is* the honeypot: it's a decoy built to look like a genuine login page, and every request on it is watched and scored. That's the whole idea of a honeypot — the thing that looks real is the trap. So "honeypot vs. real site" isn't two ports here; the one portal plays the real-looking site while quietly recording everyone who touches it.
+
 ---
 
 ## Quick start (no Docker) — recommended for a demo
